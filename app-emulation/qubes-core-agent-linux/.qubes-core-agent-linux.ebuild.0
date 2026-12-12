@@ -38,13 +38,15 @@ DEPEND="app-emulation/qubes-libvchan-xen
         )
         networking? (
             sys-apps/ethtool
+            sys-apps/iproute2
             sys-apps/net-tools
+            net-firewall/conntrack-tools
             net-firewall/iptables
+            net-firewall/nftables
             net-proxy/tinyproxy
 
             network-manager? (
                 net-misc/networkmanager
-                net-firewall/nftables
             )
         )
         nautilus? (
@@ -73,6 +75,7 @@ src_compile() {
     sed -i 's:/sbin/route:/bin/route:g' network/*
     sed -i 's:/sbin/ethtool:/usr/sbin/ethtool:g' network/*
     sed -i 's:/sbin/ip:/bin/ip:g' network/*
+    sed -i 's:^ExecStart=/usr/sbin/nft :ExecStart=/sbin/nft :' vm-systemd/qubes-antispoof.service
 
     myopt="${myopt} DESTDIR="${D}" SYSTEMD=1 BACKEND_VMM=xen"
     for dir in qubes-rpc misc; do
@@ -95,9 +98,7 @@ src_install() {
     fi
 
     if use networking; then
-        if use network-manager; then
-            emake ${myopt} install-netvm
-        fi
+        emake ${myopt} install-netvm
         emake ${myopt} -C network install
         emake ${myopt} install-networking
     fi
@@ -107,9 +108,7 @@ src_install() {
     doins "${FILESDIR}"/qubes-ensure-lib-modules.service
 
     # Remove things unwanted in Gentoo
-    ${myopt} rm -r "$DESTDIR/etc/yum"*
-    ${myopt} rm -r "$DESTDIR/etc/dnf"*
-    ${myopt} rm -r "$DESTDIR/etc/init.d"
+    rm -rf "${ED}"/etc/yum* "${ED}"/etc/dnf* "${ED}"/etc/init.d || die
 }
 
 pkg_preinst() {
@@ -169,12 +168,13 @@ pkg_postinst() {
     configure_systemd 1
 
     if use networking; then
-        if use network-manager; then
-            systemctl enable qubes-network.service
-            systemctl enable qubes-firewall.service
-            systemctl enable qubes-iptables.service
-            systemctl enable qubes-updates-proxy.service
+        systemctl enable qubes-network.service
+        systemctl enable qubes-firewall.service
+        systemctl enable qubes-antispoof.service
+        systemctl enable qubes-iptables.service
+        systemctl enable qubes-updates-proxy.service
 
+        if use network-manager; then
             # Create NetworkManager configuration if we do not have it
             if ! [ -e /etc/NetworkManager/NetworkManager.conf ]; then
                 echo '[main]' > /etc/NetworkManager/NetworkManager.conf
@@ -214,12 +214,11 @@ pkg_prerm() {
     cp -f /lib/systemd/system-preset/75-qubes-vm.preset /run/qubes-uninstall/
 
     if use networking; then
-        if use network-manager; then
-            systemctl disable qubes-network.service
-            systemctl disable qubes-firewall.service
-            systemctl disable qubes-iptables.service
-            systemctl disable qubes-updates-proxy.service
-        fi
+        systemctl disable qubes-network.service
+        systemctl disable qubes-firewall.service
+        systemctl disable qubes-antispoof.service
+        systemctl disable qubes-iptables.service
+        systemctl disable qubes-updates-proxy.service
     fi
 }
 
