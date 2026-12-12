@@ -108,9 +108,7 @@ src_install() {
     doins "${FILESDIR}"/qubes-ensure-lib-modules.service
 
     # Remove things unwanted in Gentoo
-    ${myopt} rm -r "$DESTDIR/etc/yum"*
-    ${myopt} rm -r "$DESTDIR/etc/dnf"*
-    ${myopt} rm -r "$DESTDIR/etc/init.d"
+    rm -rf "${ED}"/etc/yum* "${ED}"/etc/dnf* "${ED}"/etc/init.d || die
 }
 
 pkg_preinst() {
